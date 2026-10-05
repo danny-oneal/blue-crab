@@ -1,0 +1,76 @@
+//! Command-line behavior that does not require Bluetooth hardware: argument
+//! validation, exit codes, and the `version` command.
+
+use std::process::{Command, Output};
+
+fn blue_crab(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_blue-crab"))
+        .args(args)
+        .env_remove("RUST_LOG")
+        .output()
+        .expect("failed to run blue-crab")
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn version_prints_name_and_version() {
+    let output = blue_crab(&["version"]);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let stdout = String::from_utf8(output.stdout).expect("utf-8 stdout");
+    assert!(stdout.starts_with("blue-crab "), "{stdout:?}");
+    assert_eq!(stdout.lines().count(), 1, "{stdout:?}");
+}
+
+#[test]
+fn help_exits_successfully() {
+    let output = blue_crab(&["--help"]);
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8(output.stdout).expect("utf-8 stdout");
+    for command in ["scan", "info", "read", "write", "watch", "version"] {
+        assert!(
+            stdout.contains(command),
+            "help is missing {command}:\n{stdout}"
+        );
+    }
+}
+
+#[test]
+fn usage_errors_exit_with_code_2() {
+    let cases: &[&[&str]] = &[
+        &[],
+        &["frobnicate"],
+        &["version", "extra"],
+        &["info"],
+        &["read", "AA:BB:CC:DD:EE:FF"],
+        &["-o", "yaml", "version"],
+        &["--timeout", "soon", "version"],
+        &["scan", "--duration", "10"],
+        &["read", "AA:BB:CC:DD:EE:FF", "not-a-uuid"],
+        &["write", "AA:BB:CC:DD:EE:FF", "2a37", "zz"],
+        #[cfg(not(target_os = "macos"))]
+        &["info", "not-an-address"],
+    ];
+    for args in cases {
+        let output = blue_crab(args);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "blue-crab {args:?} should be a usage error; stderr: {}",
+            stderr(&output)
+        );
+        assert!(
+            output.stdout.is_empty(),
+            "usage errors must not write to stdout"
+        );
+    }
+}
+
+#[test]
+fn invalid_uuid_error_explains_cause() {
+    let output = blue_crab(&["read", "AA:BB:CC:DD:EE:FF", "zz"]);
+    let stderr = stderr(&output);
+    assert!(stderr.contains("parsing UUID \"zz\": "), "{stderr}");
+}

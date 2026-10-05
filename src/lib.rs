@@ -1,0 +1,14 @@
+//! A Bluetooth Low Energy diagnostics toolkit.
+//!
+//! The `blue-crab` binary scans for advertisers, enumerates GATT services,
+//! and reads, writes, or watches characteristics. This library holds its
+//! implementation:
+//!
+//! - [`ble`] wraps the platform Bluetooth stack behind a small,
+//!   cancellation-aware API.
+//! - [`output`] renders results as tables or newline-delimited JSON.
+//! - [`cli`] defines the command line and maps outcomes to exit codes.
+
+pub mod ble;
+pub mod cli;
+pub mod output;
