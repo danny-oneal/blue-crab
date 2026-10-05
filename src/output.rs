@@ -445,7 +445,7 @@ mod tests {
     fn hex_dump_of_empty_input_is_empty() {
         let mut out = String::new();
         hex_dump(&mut out, &[]);
-        assert!(out.is_empty());
+        assert_eq!(out, "");
     }
 
     #[test]

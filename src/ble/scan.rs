@@ -457,11 +457,11 @@ mod tests {
     async fn scan_reports_unexpected_stream_end() {
         struct EndingSource;
         impl AdvertisementSource for EndingSource {
-            async fn start(&self) -> Result<BoxStream<'static, ScanEvent>> {
-                Ok(stream::iter([event("only")]).boxed())
+            fn start(&self) -> impl Future<Output = Result<BoxStream<'static, ScanEvent>>> + Send {
+                future::ready(Ok(stream::iter([event("only")]).boxed()))
             }
-            async fn stop(&self) -> Result<()> {
-                Ok(())
+            fn stop(&self) -> impl Future<Output = Result<()>> + Send {
+                future::ready(Ok(()))
             }
         }
 
@@ -590,9 +590,9 @@ mod tests {
         assert!(!ev.address_random);
         assert_eq!(ev.local_name, None);
         assert_eq!(ev.tx_power, None);
-        assert!(ev.service_uuids.is_empty());
-        assert!(ev.service_data.is_empty());
-        assert!(ev.manufacturer_data.is_empty());
+        assert_eq!(ev.service_uuids, Vec::<Uuid>::new());
+        assert_eq!(ev.service_data, Vec::<ServiceData>::new());
+        assert_eq!(ev.manufacturer_data, Vec::<ManufacturerData>::new());
     }
 
     #[cfg(target_os = "linux")]
