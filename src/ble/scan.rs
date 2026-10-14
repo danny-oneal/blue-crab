@@ -385,9 +385,9 @@ mod tests {
     }
 
     impl AdvertisementSource for FakeSource {
-        async fn start(&self) -> Result<BoxStream<'static, ScanEvent>> {
+        fn start(&self) -> impl Future<Output = Result<BoxStream<'static, ScanEvent>>> {
             if self.start_error {
-                return Err(Error::AdapterPoweredOff);
+                return std::future::ready(Err(Error::AdapterPoweredOff));
             }
             let events = std::mem::take(&mut *self.events.lock().expect("lock"));
             let mut emitted = self.emitted.lock().expect("lock").take();
@@ -397,12 +397,12 @@ mod tests {
                 }
                 Poll::Pending
             });
-            Ok(stream::iter(events).chain(tail).boxed())
+            std::future::ready(Ok(stream::iter(events).chain(tail).boxed()))
         }
 
-        async fn stop(&self) -> Result<()> {
+        fn stop(&self) -> impl Future<Output = Result<()>> {
             self.stopped.fetch_add(1, Ordering::Relaxed);
-            Ok(())
+            std::future::ready(Ok(()))
         }
     }
 

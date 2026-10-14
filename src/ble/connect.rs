@@ -128,9 +128,9 @@ mod tests {
             }
         }
 
-        async fn disconnect(&self) -> Result<(), btleplug::Error> {
+        fn disconnect(&self) -> impl Future<Output = Result<(), btleplug::Error>> {
             self.disconnects.fetch_add(1, Ordering::SeqCst);
-            Ok(())
+            std::future::ready(Ok(()))
         }
     }
 
