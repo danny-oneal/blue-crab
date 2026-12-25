@@ -30,17 +30,17 @@ Tasks 1-4 were applied together to a scratch clone of `19d2fb7` on 2026-12-24 (r
 | `cargo audit` | **3 vulnerabilities**, 5 warnings | clean |
 | MSRV 1.88 check | pass | pass |
 | Clippy for Windows (gnu) and macOS (arm64) | pass, with `double_must_use` allowed | pass |
-| `cargo publish --dry-run` | **refused** (`publish = false`) | pass, 25 files, 42.7 KiB |
+| `cargo publish --dry-run` | **refused** (`publish = false`) | pass, 25 files, 42.7 KiB (with two license files) |
 | Install from the unpacked `.crate` | not run | installs and runs |
 | Live scan on a Linux adapter | works | works, same JSON keys and time format |
 
 Not tested: `info`, `read`, `write` and `watch` against a real device; anything at runtime on macOS or Windows.
 
-## Decisions for the owner
+## Decisions
 
-1. **License.** The plan assumes `MIT OR Apache-2.0`, the Rust convention. There is no license today, and crates.io requires one.
-2. **Repository visibility.** The GitHub repo is private. The plan makes it public before publishing, otherwise the crate's repository link is a 404. Publishing exposes the source either way.
-3. **Library API.** The package has a library target, so its modules appear on docs.rs. The plan keeps it and documents it as unsupported, so 0.x releases may change it freely.
+1. **License.** Decided: `MIT`.
+2. **Repository visibility.** Decided: public, and already done.
+3. **Library API.** Decided: the package has a library target, so its modules appear on docs.rs; it is documented as unsupported and may change in any release.
 4. **The uncommitted edit in the main checkout.** `src/ble/connect.rs` is missing the `}` that closes `disconnect`, so that checkout does not compile. It looks accidental. To discard it: `git restore src/ble/connect.rs`.
 
 ## Review Focus
@@ -158,7 +158,7 @@ fn version_flag_matches_version_command() {
 
 **Files:**
 - Modify: `Cargo.toml`, `Cargo.lock`, `src/output.rs`
-- Create: `LICENSE-MIT`, `LICENSE-APACHE`
+- Create: `LICENSE`
 
 **Interfaces:**
 - Produces, all private to `output.rs`: `fn timestamp(time: SystemTime) -> Timestamp`, `fn local_time(time: SystemTime) -> String`, `fn clock(time: SystemTime) -> String`
@@ -186,14 +186,14 @@ fn times_render_for_any_clock_value() {
 
 ```toml
 description = "Bluetooth Low Energy diagnostics CLI: scan, enumerate GATT, read, write, and watch characteristics"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 repository = "https://github.com/danny-oneal/blue-crab"
 keywords = ["bluetooth", "ble", "gatt", "diagnostics", "cli"]
 categories = ["command-line-utilities", "hardware-support"]
 exclude = ["/.github/", "/docs/", "/Makefile", "/clippy.toml"]
 ```
 
-- [ ] **Step 4: Add both license files** with the standard texts; the MIT copyright line is `Copyright (c) 2026 Danny O'Neal`.
+- [ ] **Step 4: Add `LICENSE`** with the standard MIT text; the copyright line is `Copyright (c) 2026 Danny O'Neal`.
 - [ ] **Step 5: Run `cargo update`.** Expected: `serde_json` at 1.0.157 or later and no yanked packages.
 - [ ] **Step 6: Verify**
 
@@ -220,7 +220,7 @@ The README is the crates.io landing page, and it currently opens with a note abo
   - macOS and Windows: "compiles and is linted in CI; not tested on hardware".
   - Known limitations, new bullet: "On Linux, `watch` does not notice when the device disconnects; it waits until interrupted."
   - `write` values: each separated group must be whole bytes (`01 ff`, not `1 ff`).
-- [ ] **Step 4: Add a License section** naming both licenses and linking to both files.
+- [ ] **Step 4: Add a License section** naming MIT and linking to `LICENSE`.
 - [ ] **Step 5: `src/lib.rs`.** Append to the crate docs: "The library exists to support the binary. Its API is not covered by semantic versioning and may change in any release."
 - [ ] **Step 6: `CHANGELOG.md`** in Keep a Changelog format with one `0.1.0` entry listing the commands and supported platforms.
 - [ ] **Step 7: Verify:** `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked`. Expected: no warnings.
@@ -254,8 +254,8 @@ cargo run --release -- watch <addr> <uuid>     # Ctrl-C: exits 0 and disconnects
 ```
 
 - [ ] **Step 2: Merge the PR** and confirm CI is green on `main`. Close any Dependabot PRs the lockfile update made obsolete.
-- [ ] **Step 3: Make the GitHub repo public,** then set its description and topics. A keyword search of the history for keys and passwords found none; it was not a full secret scan.
-- [ ] **Step 4: Check the crates.io account:** a verified email and a token that can publish new crates (`cargo login` if needed). A credentials file exists on this machine; its validity was not tested.
+- [ ] **Step 3: Set the GitHub repo's description and topics.** It is already public.
+- [ ] **Step 4: Check the crates.io account:** a verified email and a token that can publish new crates (`cargo login` if needed).
 - [ ] **Step 5: Publish from a clean `main`**
 
 ```bash
