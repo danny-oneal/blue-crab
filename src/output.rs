@@ -134,12 +134,12 @@ impl<W: Write> Writer<W> {
         }
         let _ = write!(
             self.line,
-            "{:<12}  {:<17}  {:>4} dBm  {}",
+            "{:<12}  {:<17}  {:>4} dBm  ",
             clock(ev.time),
             ev.address,
-            ev.rssi,
-            ev.local_name.as_deref().unwrap_or_default()
+            ev.rssi
         );
+        push_printable(&mut self.line, ev.local_name.as_deref().unwrap_or_default());
         for m in &ev.manufacturer_data {
             let _ = write!(
                 self.line,
@@ -247,6 +247,25 @@ impl<W: Write> Writer<W> {
     }
 }
 
+/// Appends `text` to `out`, escaping characters that could drive or disguise
+/// terminal output: controls, line separators, and bidirectional marks and
+/// overrides. Advertised names are chosen by the remote device and are not
+/// trusted.
+fn push_printable(out: &mut String, text: &str) {
+    for c in text.chars() {
+        let unsafe_to_print = c.is_control()
+            || matches!(
+                c,
+                '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+            );
+        if unsafe_to_print {
+            out.extend(c.escape_unicode());
+        } else {
+            out.push(c);
+        }
+    }
+}
+
 /// Formats a timestamp as local wall-clock time with millisecond precision.
 fn clock(time: SystemTime) -> impl std::fmt::Display {
     DateTime::<Local>::from(time).format("%H:%M:%S%.3f")
@@ -327,6 +346,16 @@ mod tests {
         }
         assert_eq!(out.matches("ADDRESS").count(), 1, "header repeated:\n{out}");
         assert_eq!(out.lines().count(), 3);
+    }
+
+    #[test]
+    fn scan_event_table_escapes_device_name() {
+        let mut ev = scan_event();
+        ev.local_name = Some("evil\nrow\u{1b}[2J".to_owned());
+        let out = render(Format::Table, |w| w.scan_event(&ev));
+
+        assert_eq!(out.lines().count(), 2, "{out:?}");
+        assert!(!out.contains('\u{1b}'), "{out:?}");
     }
 
     #[test]
@@ -454,5 +483,24 @@ mod tests {
         assert_eq!(Format::from_str("json", false), Ok(Format::Json));
         assert_eq!(Format::from_str("table", false), Ok(Format::Table));
         assert!(Format::from_str("yaml", false).is_err());
+    }
+
+    #[test]
+    fn printable_text_escapes_only_unsafe_characters() {
+        let cases = [
+            ("\u{1b}[2Jx", "\\u{1b}[2Jx"),
+            ("a\nb", "a\\u{a}b"),
+            ("\u{9b}m", "\\u{9b}m"),
+            ("\u{202e}gpj", "\\u{202e}gpj"),
+            (
+                "Danny's \u{2764}\u{fe0f} caf\u{e9}",
+                "Danny's \u{2764}\u{fe0f} caf\u{e9}",
+            ),
+        ];
+        for (input, want) in cases {
+            let mut out = String::new();
+            push_printable(&mut out, input);
+            assert_eq!(out, want, "{input:?}");
+        }
     }
 }
