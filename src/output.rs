@@ -8,7 +8,8 @@ use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::time::SystemTime;
 
-use chrono::{DateTime, Local};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -45,7 +46,7 @@ struct ManufacturerJson {
 
 #[derive(Serialize)]
 struct ScanEventJson<'a> {
-    time: DateTime<Local>,
+    time: String,
     address: &'a str,
     rssi: i16,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -77,7 +78,7 @@ struct ValueJson<'a> {
 
 #[derive(Serialize)]
 struct NotificationJson<'a> {
-    time: DateTime<Local>,
+    time: String,
     address: &'a str,
     characteristic: Uuid,
     data_hex: String,
@@ -108,7 +109,7 @@ impl<W: Write> Writer<W> {
     pub fn scan_event(&mut self, ev: &ScanEvent) -> io::Result<()> {
         if self.format == Format::Json {
             return self.emit_json(&ScanEventJson {
-                time: ev.time.into(),
+                time: local_time(ev.time),
                 address: &ev.address,
                 rssi: ev.rssi,
                 name: ev.local_name.as_deref(),
@@ -222,7 +223,7 @@ impl<W: Write> Writer<W> {
     ) -> io::Result<()> {
         if self.format == Format::Json {
             return self.emit_json(&NotificationJson {
-                time: n.time.into(),
+                time: local_time(n.time),
                 address,
                 characteristic,
                 data_hex: hex::encode(&n.data),
@@ -266,9 +267,24 @@ fn push_printable(out: &mut String, text: &str) {
     }
 }
 
+/// Converts `time` to a timestamp, substituting the Unix epoch for clock
+/// values outside the representable range.
+fn timestamp(time: SystemTime) -> Timestamp {
+    Timestamp::try_from(time).unwrap_or(Timestamp::UNIX_EPOCH)
+}
+
+/// Formats a timestamp as RFC 3339 with the local UTC offset.
+fn local_time(time: SystemTime) -> String {
+    let ts = timestamp(time);
+    let offset = TimeZone::system().to_offset(ts);
+    ts.display_with_offset(offset).to_string()
+}
+
 /// Formats a timestamp as local wall-clock time with millisecond precision.
-fn clock(time: SystemTime) -> impl std::fmt::Display {
-    DateTime::<Local>::from(time).format("%H:%M:%S%.3f")
+fn clock(time: SystemTime) -> String {
+    ZonedDateTime::new(timestamp(time), TimeZone::system())
+        .strftime("%H:%M:%S%.3f")
+        .to_string()
 }
 
 /// Appends a canonical hex dump of `data` to `out`: offset, sixteen bytes in
@@ -301,6 +317,8 @@ fn hex_dump(out: &mut String, data: &[u8]) {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
     use crate::ble::{ManufacturerData, ServiceInfo, uuid_from_u16};
 
@@ -501,6 +519,21 @@ mod tests {
             let mut out = String::new();
             push_printable(&mut out, input);
             assert_eq!(out, want, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn times_render_for_any_clock_value() {
+        let before_epoch = SystemTime::UNIX_EPOCH - Duration::from_secs(1);
+        for time in [SystemTime::UNIX_EPOCH, before_epoch, SystemTime::now()] {
+            let text = local_time(time);
+            assert_eq!(
+                text.as_bytes()[text.len() - 3],
+                b':',
+                "numeric offset: {text}"
+            );
+            assert!(!text.contains('['), "no zone annotation: {text}");
+            assert_eq!(clock(time).len(), "22:34:14.868".len());
         }
     }
 }

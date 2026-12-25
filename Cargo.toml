@@ -3,16 +3,20 @@ name = "blue-crab"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Bluetooth Low Energy diagnostics toolkit"
+description = "Bluetooth Low Energy diagnostics CLI: scan, enumerate GATT, read, write, and watch characteristics"
 readme = "README.md"
-publish = false
+license = "MIT"
+repository = "https://github.com/danny-oneal/blue-crab"
+keywords = ["bluetooth", "ble", "gatt", "diagnostics", "cli"]
+categories = ["command-line-utilities", "hardware-support"]
+exclude = ["/.github/", "/docs/", "/Makefile", "/clippy.toml"]
 
 [dependencies]
 btleplug = "0.13"
-chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 clap = { version = "4", features = ["derive"] }
 futures = "0.3"
 hex = "0.4"
+jiff = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
