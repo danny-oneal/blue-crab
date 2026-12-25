@@ -8,6 +8,9 @@
 //!   cancellation-aware API.
 //! - [`output`] renders results as tables or newline-delimited JSON.
 //! - [`cli`] defines the command line and maps outcomes to exit codes.
+//!
+//! The library exists to support the binary. Its API is not covered by
+//! semantic versioning and may change in any release.
 
 pub mod ble;
 pub mod cli;

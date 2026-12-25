@@ -1,8 +1,21 @@
 # blue-crab
 
-A BLE diagnostics toolkit built on [btleplug](https://docs.rs/btleplug)
-(0.13). `src/ble` is the only module that uses btleplug directly, so upstream
-API changes stay contained there.
+A command-line tool for inspecting Bluetooth Low Energy devices: scan for
+advertisers, list GATT services, and read, write, or watch characteristics.
+
+## Install
+
+On Debian/Ubuntu, install the D-Bus development headers first:
+
+```
+sudo apt install libdbus-1-dev pkg-config
+```
+
+Then, with Rust 1.88 or newer:
+
+```
+cargo install blue-crab
+```
 
 ## Commands
 
@@ -23,7 +36,9 @@ overrides). Characteristic UUIDs accept full 128-bit or 16-bit short form
 codes: 0 ok, 1 runtime error, 2 usage, 130 interrupted.
 
 Arguments are validated before any Bluetooth activity, so a malformed
-address, UUID, hex value, or duration is reported as a usage error.
+address, UUID, hex value, or duration is reported as a usage error. Values
+for `write` may be separated by spaces, colons, or dashes, but each group must
+be whole bytes: `01 ff`, not `1 ff`.
 
 ## Build
 
@@ -39,13 +54,19 @@ make lint           # rustfmt check + clippy with warnings denied
 make pre-flight     # test, race, vuln-check, lint
 ```
 
+`src/ble` is the only module that uses
+[btleplug](https://docs.rs/btleplug) directly, so upstream API changes stay
+contained there. The crate also builds as a library, but only to support the
+binary: its API is unsupported and may change in any release.
+
 ## Platform notes
 
 - **Linux** (primary target): BlueZ over D-Bus. `bluetoothd` must be running
   and your user needs Bluetooth permissions.
 - **macOS**: CoreBluetooth; device "addresses" are per-host CoreBluetooth
   UUIDs, not MACs. The terminal application needs Bluetooth permission.
-- **Windows**: WinRT; untested here.
+  Compiles and is linted in CI; not tested on hardware.
+- **Windows**: WinRT. Compiles and is linted in CI; not tested on hardware.
 
 ## Behavior notes and known limitations
 
@@ -62,6 +83,14 @@ make pre-flight     # test, race, vuln-check, lint
 - On Linux, ATT error codes reported by BlueZ (`... ATT error: 0x0e`) are
   decoded into their specification name and description.
 - `info` lists service and characteristic UUIDs and the negotiated MTU.
+- On Linux, `watch` does not notice when the device disconnects; it waits
+  until interrupted.
+- Table output escapes control characters in advertised names, since any
+  nearby device can choose its own name.
 
 Roadmap: `advertise` (peripheral mode), UUID→name lookup for standard
 services/characteristics, characteristic property flags in `info`.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
