@@ -45,6 +45,7 @@ const EXIT_INTERRUPTED: u8 = 130;
 #[derive(Debug, Parser)]
 #[command(
     name = "blue-crab",
+    version = VERSION,
     about = "BLE diagnostics toolkit",
     long_about = "blue-crab is a Bluetooth Low Energy diagnostics toolkit: scan for \
                   advertisers, enumerate GATT services, and read, write, or watch \
@@ -155,7 +156,6 @@ impl Context {
 }
 
 /// Runs the command line and returns the process exit code.
-#[must_use]
 pub fn run() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,

@@ -70,7 +70,7 @@ impl Session {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<Peer> {
-        let deadline = Instant::now() + timeout;
+        let deadline = deadline_after(timeout);
         let peripheral = self.locate(address, deadline, timeout, cancel).await?;
         connect_link(&peripheral, address.as_str(), deadline, cancel).await?;
         Ok(Peer::new(peripheral, address.to_string()))
@@ -144,6 +144,14 @@ impl Session {
     }
 }
 
+/// Returns the instant `timeout` from now, or one far in the future when that
+/// is not representable.
+fn deadline_after(timeout: Duration) -> Instant {
+    const FAR_FUTURE: Duration = Duration::from_secs(60 * 60 * 24 * 365 * 30);
+    let now = Instant::now();
+    now.checked_add(timeout).unwrap_or_else(|| now + FAR_FUTURE)
+}
+
 /// Reports whether `peripheral` is the device at `address`.
 fn is_peripheral(peripheral: &Peripheral, address: &DeviceAddress) -> bool {
     let id = peripheral.id();
@@ -175,4 +183,16 @@ async fn select_adapter(adapters: Vec<Adapter>, id: Option<&str>) -> Result<Adap
         return Err(Error::AdapterSelectionUnsupported);
     }
     adapters.into_iter().next().ok_or(Error::NoAdapter)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deadline_after_accepts_any_duration() {
+        let now = Instant::now();
+        assert!(deadline_after(Duration::from_secs(10)) >= now + Duration::from_secs(10));
+        assert!(deadline_after(Duration::MAX) > now + Duration::from_secs(3_600));
+    }
 }

@@ -74,3 +74,10 @@ fn invalid_uuid_error_explains_cause() {
     let stderr = stderr(&output);
     assert!(stderr.contains("parsing UUID \"zz\": "), "{stderr}");
 }
+
+#[test]
+fn version_flag_matches_version_command() {
+    let flag = blue_crab(&["--version"]);
+    assert_eq!(flag.status.code(), Some(0), "stderr: {}", stderr(&flag));
+    assert_eq!(flag.stdout, blue_crab(&["version"]).stdout);
+}
