@@ -3,6 +3,13 @@
 
 use std::process::{Command, Output};
 
+/// An address that is valid on the platform under test, so that cases about
+/// other arguments are not rejected because of it.
+#[cfg(not(target_os = "macos"))]
+const ADDRESS: &str = "AA:BB:CC:DD:EE:FF";
+#[cfg(target_os = "macos")]
+const ADDRESS: &str = "6f1c0c1e-3b0a-4f43-9d55-0a4c2f1d7e21";
+
 fn blue_crab(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_blue-crab"))
         .args(args)
@@ -44,13 +51,12 @@ fn usage_errors_exit_with_code_2() {
         &["frobnicate"],
         &["version", "extra"],
         &["info"],
-        &["read", "AA:BB:CC:DD:EE:FF"],
+        &["read", ADDRESS],
         &["-o", "yaml", "version"],
         &["--timeout", "soon", "version"],
         &["scan", "--duration", "10"],
-        &["read", "AA:BB:CC:DD:EE:FF", "not-a-uuid"],
-        &["write", "AA:BB:CC:DD:EE:FF", "2a37", "zz"],
-        #[cfg(not(target_os = "macos"))]
+        &["read", ADDRESS, "not-a-uuid"],
+        &["write", ADDRESS, "2a37", "zz"],
         &["info", "not-an-address"],
     ];
     for args in cases {
@@ -70,7 +76,7 @@ fn usage_errors_exit_with_code_2() {
 
 #[test]
 fn invalid_uuid_error_explains_cause() {
-    let output = blue_crab(&["read", "AA:BB:CC:DD:EE:FF", "zz"]);
+    let output = blue_crab(&["read", ADDRESS, "zz"]);
     let stderr = stderr(&output);
     assert!(stderr.contains("parsing UUID \"zz\": "), "{stderr}");
 }

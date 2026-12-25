@@ -14,7 +14,7 @@
 
 - `rust-version` stays `1.88`; `cargo +1.88 check --locked --all-targets` must pass.
 - `unsafe_code = "forbid"` stays. Clippy runs with `-D warnings`.
-- JSON output keeps its current keys and its time format (`2026-12-24T22:37:59.011240432-08:00`).
+- JSON output keeps its current keys, and times stay RFC 3339 with the local UTC offset. (jiff drops trailing zeros in the fraction and writes `+00:00` where chrono wrote `Z`.)
 - Exit codes stay: 0 ok, 1 runtime error, 2 usage, 130 interrupted.
 - Start from commit `19d2fb7`, not from the main checkout's working copy, which does not compile (see Decisions).
 
@@ -32,7 +32,7 @@ Tasks 1-4 were applied together to a scratch clone of `19d2fb7` on 2026-12-24 (r
 | Clippy for Windows (gnu) and macOS (arm64) | pass, with `double_must_use` allowed | pass |
 | `cargo publish --dry-run` | **refused** (`publish = false`) | pass, 25 files, 42.7 KiB (with two license files) |
 | Install from the unpacked `.crate` | not run | installs and runs |
-| Live scan on a Linux adapter | works | works, same JSON keys and time format |
+| Live scan on a Linux adapter | works | works, same JSON keys |
 
 Not tested: `info`, `read`, `write` and `watch` against a real device; anything at runtime on macOS or Windows.
 
@@ -256,7 +256,8 @@ cargo run --release -- watch <addr> <uuid>     # Ctrl-C: exits 0 and disconnects
 - [ ] **Step 2: Merge the PR** and confirm CI is green on `main`. Close any Dependabot PRs the lockfile update made obsolete.
 - [ ] **Step 3: Set the GitHub repo's description and topics.** It is already public.
 - [ ] **Step 4: Check the crates.io account:** a verified email and a token that can publish new crates (`cargo login` if needed).
-- [ ] **Step 5: Publish from a clean `main`**
+- [ ] **Step 5: Date the changelog.** Replace `Unreleased` with the release date in `CHANGELOG.md` and commit it to `main`; the file ships in the package.
+- [ ] **Step 6: Publish from a clean `main`**
 
 ```bash
 git switch main && git pull && git status --short    # must print nothing
@@ -264,7 +265,7 @@ cargo publish --dry-run --locked
 cargo publish --locked
 ```
 
-- [ ] **Step 6: Verify the published crate**
+- [ ] **Step 7: Verify the published crate**
 
 ```bash
 cargo install blue-crab --locked --root "$(mktemp -d)"   # then run <root>/bin/blue-crab --version
@@ -272,7 +273,7 @@ cargo install blue-crab --locked --root "$(mktemp -d)"   # then run <root>/bin/b
 
 Expected: `blue-crab 0.1.0`. Check that <https://docs.rs/blue-crab> built; btleplug 0.13.5 builds there.
 
-- [ ] **Step 7: Tag the published commit**
+- [ ] **Step 8: Tag the published commit**
 
 ```bash
 git tag -a v0.1.0 -m "blue-crab 0.1.0" && git push origin v0.1.0

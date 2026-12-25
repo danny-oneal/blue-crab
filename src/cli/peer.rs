@@ -151,6 +151,10 @@ fn parse_characteristic(input: &str) -> Result<Uuid, String> {
 }
 
 fn parse_hex_bytes(input: &str) -> Result<HexBytes, String> {
+    if input.is_empty() {
+        return Ok(HexBytes(Vec::new()));
+    }
+
     let mut bytes = Vec::new();
     for group in input.split([' ', ':', '-']).filter(|g| !g.is_empty()) {
         let digits = group
@@ -163,6 +167,9 @@ fn parse_hex_bytes(input: &str) -> Result<HexBytes, String> {
         let decoded =
             hex::decode(digits).map_err(|e| format!("parsing hex value: {group:?}: {e}"))?;
         bytes.extend(decoded);
+    }
+    if bytes.is_empty() {
+        return Err(format!("parsing hex value: no digits in {input:?}"));
     }
     Ok(HexBytes(bytes))
 }
@@ -199,7 +206,7 @@ mod tests {
 
     #[test]
     fn parse_hex_bytes_rejects_groups_that_are_not_whole_bytes() {
-        for input in ["0x1 0x2", "1 2", "1:2", "0x", "0x 01", "10x2"] {
+        for input in ["0x1 0x2", "1 2", "1:2", "0x", "0x 01", "10x2", " ", "--"] {
             let err = parse_hex_bytes(input).expect_err(input);
             assert!(err.starts_with("parsing hex value: "), "{err}");
         }

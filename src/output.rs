@@ -236,10 +236,19 @@ impl<W: Write> Writer<W> {
     }
 
     fn emit_json<T: Serialize>(&mut self, value: &T) -> io::Result<()> {
-        let mut buf = serde_json::to_vec(value).map_err(io::Error::other)?;
-        buf.push(b'\n');
-        self.out.write_all(&buf)?;
-        self.out.flush()
+        let json = serde_json::to_string(value).map_err(io::Error::other)?;
+        self.line.clear();
+        // serde_json leaves some control characters raw. They can only occur
+        // inside strings, where a \u escape denotes the same character.
+        for c in json.chars() {
+            if is_unsafe_to_print(c) {
+                let _ = write!(self.line, "\\u{:04x}", u32::from(c));
+            } else {
+                self.line.push(c);
+            }
+        }
+        self.line.push('\n');
+        self.flush_line()
     }
 
     fn flush_line(&mut self) -> io::Result<()> {
@@ -248,18 +257,21 @@ impl<W: Write> Writer<W> {
     }
 }
 
-/// Appends `text` to `out`, escaping characters that could drive or disguise
-/// terminal output: controls, line separators, and bidirectional marks and
-/// overrides. Advertised names are chosen by the remote device and are not
-/// trusted.
+/// Reports whether `c` could drive or disguise terminal output: controls, line
+/// separators, and bidirectional marks and overrides.
+fn is_unsafe_to_print(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
+}
+
+/// Appends `text` to `out`, escaping characters that are unsafe to print.
+/// Advertised names are chosen by the remote device and are not trusted.
 fn push_printable(out: &mut String, text: &str) {
     for c in text.chars() {
-        let unsafe_to_print = c.is_control()
-            || matches!(
-                c,
-                '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
-            );
-        if unsafe_to_print {
+        if is_unsafe_to_print(c) {
             out.extend(c.escape_unicode());
         } else {
             out.push(c);
@@ -374,6 +386,22 @@ mod tests {
 
         assert_eq!(out.lines().count(), 2, "{out:?}");
         assert!(!out.contains('\u{1b}'), "{out:?}");
+    }
+
+    #[test]
+    fn scan_event_json_escapes_device_name_without_changing_it() {
+        let name = "\u{1b}[2J\u{9b}m\u{7f}\u{202e} Danny's caf\u{e9} \u{2764}\u{fe0f}";
+        let mut ev = scan_event();
+        ev.local_name = Some(name.to_owned());
+        let out = render(Format::Json, |w| w.scan_event(&ev));
+
+        assert!(
+            !out.trim_end().chars().any(is_unsafe_to_print),
+            "raw control character: {out:?}"
+        );
+        assert!(out.contains("caf\u{e9}"), "{out:?}");
+        let parsed: serde_json::Value = serde_json::from_str(&out).expect("valid JSON");
+        assert_eq!(parsed["name"], name);
     }
 
     #[test]
@@ -510,6 +538,7 @@ mod tests {
             ("a\nb", "a\\u{a}b"),
             ("\u{9b}m", "\\u{9b}m"),
             ("\u{202e}gpj", "\\u{202e}gpj"),
+            ("\u{61c}x", "\\u{61c}x"),
             (
                 "Danny's \u{2764}\u{fe0f} caf\u{e9}",
                 "Danny's \u{2764}\u{fe0f} caf\u{e9}",
@@ -525,7 +554,13 @@ mod tests {
     #[test]
     fn times_render_for_any_clock_value() {
         let before_epoch = SystemTime::UNIX_EPOCH - Duration::from_secs(1);
-        for time in [SystemTime::UNIX_EPOCH, before_epoch, SystemTime::now()] {
+        let past_year_9999 = SystemTime::UNIX_EPOCH + Duration::from_secs(400_000_000_000);
+        for time in [
+            SystemTime::UNIX_EPOCH,
+            before_epoch,
+            past_year_9999,
+            SystemTime::now(),
+        ] {
             let text = local_time(time);
             assert_eq!(
                 text.as_bytes()[text.len() - 3],

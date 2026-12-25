@@ -33,7 +33,8 @@ newline-delimited for streaming commands, so `blue-crab scan -o json | jq`
 works), `--timeout` (locate + connect), `-v` (debug logs; `RUST_LOG`
 overrides). Characteristic UUIDs accept full 128-bit or 16-bit short form
 (`2a37`, `0x180D`). Diagnostic data goes to stdout, logs to stderr. Exit
-codes: 0 ok, 1 runtime error, 2 usage, 130 interrupted.
+codes: 0 ok, 1 runtime error, 2 usage, 130 interrupted. Stopping `scan` or
+`watch` with Ctrl-C is a normal exit (0).
 
 Arguments are validated before any Bluetooth activity, so a malformed
 address, UUID, hex value, or duration is reported as a usage error. Values
@@ -43,7 +44,10 @@ be whole bytes: `01 ff`, not `1 ff`.
 ## Build
 
 Requires Rust 1.88 or newer. On Linux, the D-Bus development headers are
-also needed (`libdbus-1-dev` and `pkg-config` on Debian/Ubuntu).
+also needed (`libdbus-1-dev` and `pkg-config` on Debian/Ubuntu). These
+commands need a clone of the
+[repository](https://github.com/danny-oneal/blue-crab); the Makefile is not
+part of the published package.
 
 ```
 make build          # bin/blue-crab, version injected from git describe
@@ -83,10 +87,14 @@ binary: its API is unsupported and may change in any release.
 - On Linux, ATT error codes reported by BlueZ (`... ATT error: 0x0e`) are
   decoded into their specification name and description.
 - `info` lists service and characteristic UUIDs and the negotiated MTU.
-- On Linux, `watch` does not notice when the device disconnects; it waits
-  until interrupted.
-- Table output escapes control characters in advertised names, since any
-  nearby device can choose its own name.
+- `watch` does not notice when the device disconnects; it waits until
+  interrupted.
+- On Linux, connecting to a device that has been located fails after 30
+  seconds, even with a longer `--timeout`.
+- If several services expose the same characteristic UUID, `read`, `write`,
+  and `watch` use the first match.
+- Control characters in advertised names are escaped in table and JSON output,
+  since any nearby device can choose its own name.
 
 Roadmap: `advertise` (peripheral mode), UUID→name lookup for standard
 services/characteristics, characteristic property flags in `info`.
